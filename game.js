@@ -450,8 +450,12 @@
       // 像の外の縁は、隣の厚さを借りる（ほこりの絵が形で切ってあるので、輪郭がなめらかになる）
       let v = t[i], q = so[i]
       if (!part[i]) { const nb = edgeNb[i]; if (nb < 0) { A[i * 4 + 3] = 0; B[i * 4 + 3] = 0; SS[i * 4 + 3] = 0; continue } v = t[nb]; q = so[nb] }
-      SS[i * 4 + 3] = q <= 0 ? 0 : 255 * Math.pow(Math.min(1, q / 0.5), 0.6)
-      A[i * 4 + 3] = v <= 0 ? 0 : 255 * Math.pow(Math.min(1, v / 0.36), 0.5)
+      // すすは周り（3x3）と平均して境目をぼかす。網の目の角が見えないように
+      { let sum = 0; for (let oy = -1; oy <= 1; oy++) { const yy = gy + oy; if (yy < 0 || yy >= GH) { sum += q * 3; continue } for (let ox = -1; ox <= 1; ox++) { const xx = gx + ox; if (xx < 0 || xx >= GW) { sum += q; continue } const j = yy * GW + xx; sum += part[j] ? so[j] : q } } const qa = sum / 9
+        SS[i * 4 + 3] = qa <= 0.02 ? 0 : 255 * Math.pow(Math.min(1, qa / 0.7), 0.9) }
+      // ほこりも周りと平均して縁をやわらかく（真ん中の重みを大きく）
+      { let sum = v * 4, n = 4; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = gx + ox, yy = gy + oy; if (xx < 0 || yy < 0 || xx >= GW || yy >= GH) { sum += v; n++; continue } const j = yy * GW + xx; sum += part[j] ? t[j] : v; n++ } const va = sum / n
+        A[i * 4 + 3] = va <= 0.01 ? 0 : 255 * Math.pow(Math.min(1, va / 0.36), 0.6) }
       B[i * 4 + 3] = 255 * Math.max(0, Math.min(1, (v - 1.05) / 1.3))
     }
     mA.putImageData(mImgA, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
@@ -510,6 +514,7 @@
     blit(c, L.back, sc, z, cam.x, cam.y, 0, 0, [0, dy])
     if (e < 1) { c.globalAlpha = 1 - e; blit(c, L.lap, sc, z, cam.x, cam.y); c.globalAlpha = 1 }
     if (e > 0) { c.globalAlpha = e; blit(c, L.lapS, sc, z, cam.x, cam.y); c.globalAlpha = 1 }
+    blit(c, L.hand, sc, z, cam.x, cam.y, 0, 0, [L.handDx * e, dy])
     blit(c, L.front, sc, z, cam.x, cam.y, 0, 0, [0, dy])
     blit(c, L.pet, sc, z, cam.x, cam.y)
     // 座り直した後は、金の光が静かに残る
@@ -517,7 +522,7 @@
   }
   function seatComposite(w, h) {
     const cc = document.createElement('canvas'); cc.width = w; cc.height = h; const x = cc.getContext('2d'), L = SEAT, k = w / 1000
-    x.drawImage(L.bg, 0, 0, w, h); x.drawImage(L.back, 0, -L.rise * k, w, h); x.drawImage(L.lapS, 0, 0, w, h); x.drawImage(L.front, 0, -L.rise * k, w, h); x.drawImage(L.pet, 0, 0, w, h)
+    x.drawImage(L.bg, 0, 0, w, h); x.drawImage(L.back, 0, -L.rise * k, w, h); x.drawImage(L.lapS, 0, 0, w, h); x.drawImage(L.hand, L.handDx * k, -L.rise * k, w, h); x.drawImage(L.front, 0, -L.rise * k, w, h); x.drawImage(L.pet, 0, 0, w, h)
     return cc
   }
   function drawMasked(mask, msc, tex, tsc, alpha) {

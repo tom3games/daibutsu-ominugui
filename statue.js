@@ -266,22 +266,30 @@
     fold(x, [[88, 1130], [66, 1180], [82, 1232]], 7)
   }
   // 正座の膝（膝をそろえて前に。体が少し上がった位置で描く）
-  const lapSR = [[500, 990], [630, 996], [740, 1014], [798, 1056], [816, 1130], [804, 1196], [762, 1244], [670, 1268], [592, 1258], [530, 1228], [500, 1214]]
+  // 正座: 体が一段上がり（SEAT_RISE）、膝を前にそろえて太ももは平ら、足は体の下で見えない。横幅は狭い
+  const SEAT_RISE = 130, SEAT_HAND_DX = -52
+  const lapSR = [[500, 936], [596, 940], [684, 956], [742, 996], [764, 1052], [756, 1108], [724, 1148], [668, 1168], [604, 1162], [548, 1138], [500, 1124]]
   P.lapS = path(p => smoothPath(p, lapSR.concat(mirrorPts(lapSR.slice(1, -1)).reverse()), true))
   function drawLapSeiza(x) {
-    shade(x, P.lapS, { lx: 380, ly: 1080, lr: 520, sx: 300, sy: 1130, sr: 110 })
-    fold(x, [[300, 1060], [420, 1080], [580, 1080], [700, 1060]], 9)
-    fold(x, [[216, 1110], [256, 1190], [320, 1262]], 9); fold(x, [[784, 1110], [744, 1190], [680, 1262]], 9)
-    fold(x, [[500, 1100], [500, 1160], [500, 1212]], 12)
-    fold(x, [[380, 1130], [400, 1200], [420, 1262]], 7); fold(x, [[620, 1130], [600, 1200], [580, 1262]], 7)
-    // ひざ頭の照り
-    for (const [cx, a] of [[320, 0.4], [680, 0.2]]) { x.save(); x.clip(P.lapS); const g = x.createRadialGradient(cx - 14, 1206, 4, cx, 1214, 80); g.addColorStop(0, `rgba(236,188,128,${a})`); g.addColorStop(1, 'rgba(236,188,128,0)'); x.fillStyle = g; x.fillRect(cx - 80, 1160, 160, 140); x.restore() }
+    // 座面に落ちる膝の影
+    x.save(); x.fillStyle = 'rgba(30,18,8,0.45)'; x.beginPath(); x.ellipse(500, 1172, 290, 22, 0, 0, 7); x.fill(); x.restore()
+    shade(x, P.lapS, { lx: 400, ly: 1000, lr: 420, sx: 360, sy: 1080, sr: 90 })
+    // 太もも（平ら）と、両膝の間の深い谷
+    fold(x, [[290, 990], [400, 1004], [600, 1004], [710, 990]], 8)
+    fold(x, [[500, 1010], [500, 1070], [500, 1122]], 14)
+    fold(x, [[262, 1040], [282, 1100], [330, 1150]], 8); fold(x, [[738, 1040], [718, 1100], [670, 1150]], 8)
+    fold(x, [[420, 1020], [430, 1090], [452, 1140]], 6); fold(x, [[580, 1020], [570, 1090], [548, 1140]], 6)
+    // ひざ頭の照り（丸く2つ）
+    for (const [cx, a] of [[380, 0.5], [620, 0.28]]) { x.save(); x.clip(P.lapS); const g = x.createRadialGradient(cx - 16, 1118, 4, cx, 1128, 74); g.addColorStop(0, `rgba(240,192,132,${a})`); g.addColorStop(1, 'rgba(240,192,132,0)'); x.fillStyle = g; x.fillRect(cx - 80, 1040, 160, 140); x.restore() }
   }
-  function drawFront(x) {
+  function drawHandL(x) {
     // 左の御手（膝の上・指が下）
     shade(x, P.forearmL, { lx: 790, ly: 990, lr: 110, edge: 'rgba(14,8,4,0.75)', eb: 16 })
     shade(x, P.handL, { lx: 776, ly: 1080, lr: 170, sx: 772, sy: 1100, sr: 56, edge: 'rgba(14,8,4,0.8)', eb: 14, ex: 4, ey: 6 })
     handLines(x, ...HAND_L)
+  }
+  function drawFront(x) { drawHandL(x); drawFrontRest(x) }
+  function drawFrontRest(x) {
     // 右の御手（上げた手）
     shade(x, P.forearmR, { lx: 280, ly: 880, lr: 150, sx: 276, sy: 900, sr: 40, edge: 'rgba(14,8,4,0.75)', eb: 18 })
     shade(x, P.handR, { lx: 276, ly: 740, lr: 170, sx: 268, sy: 750, sr: 60, edge: 'rgba(14,8,4,0.8)', eb: 14, ex: 4, ey: 6 })
@@ -321,7 +329,7 @@
       const nc = mk(c.width, c.height), nx = nc.getContext('2d'); nx.fillStyle = nx.createPattern(noise, 'repeat'); nx.fillRect(0, 0, nc.width, nc.height); nx.globalCompositeOperation = 'destination-in'; nx.drawImage(c, 0, 0)
       x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'overlay'; x.globalAlpha = 0.4; x.drawImage(nc, 0, 0); return c }
     const bg = mk(W * fs, H * fs), bx = bg.getContext('2d'); bx.scale(fs, fs); { const keep = SC; SC = fs; drawHall(bx); drawHalo(bx); SC = keep }
-    return { sc: fs, rise: 78, bg, back: lay(drawBack), lap: lay(drawLap), lapS: lay(drawLapSeiza), front: lay(drawFront), pet: lay(drawPetals) }
+    return { sc: fs, rise: SEAT_RISE, handDx: SEAT_HAND_DX, bg, back: lay(drawBack), lap: lay(drawLap), lapS: lay(drawLapSeiza), hand: lay(drawHandL), front: lay(drawFrontRest), pet: lay(drawPetals) }
   }
   function handLines(x, cx, cy, s, dir, flip) {
     const m = flip ? -1 : 1, X = v => cx + v * s * m, Y = v => cy - v * s * dir

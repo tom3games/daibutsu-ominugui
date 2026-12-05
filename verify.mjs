@@ -138,7 +138,7 @@ await t('道具のボタンを本物の指で押すと持ち替わる（高圧�
 await t('高圧洗浄機: 指を当てている間、すすが抜けて水が減り、濡れる', async () => {
   const r0 = await p.evaluate(() => { const C = dbo.C, S = dbo.S; let best = -1; for (let i = 0; i < C.s.length; i++) if (C.s[i] > 0.6 && C.t[i] < 0.1) { best = i; break } return best })
   // すすだけの所を作ってから当てる（ほこりは先に払った想定）
-  const pt = await p.evaluate(() => { const C = dbo.C, S = dbo.S; const [x, y] = dbo.s2w(195, 400); const gx = Math.floor(x / 4), gy = Math.floor(y / 4); for (let yy = gy - 8; yy <= gy + 8; yy++) for (let xx = gx - 8; xx <= gx + 8; xx++) { const i = yy * S.GW + xx; if (S.part[i]) C.setCell(i, 0, 1.0) } const i = gy * S.GW + gx; return { i, s: C.s[i], water: C.water, part: S.part[i] } })
+  const pt = await p.evaluate(() => { const C = dbo.C, S = dbo.S; const [x, y] = dbo.s2w(195, 400); const gx = Math.floor(x / 4), gy = Math.floor(y / 4); for (let yy = gy - 14; yy <= gy + 14; yy++) for (let xx = gx - 18; xx <= gx + 18; xx++) { const i = yy * S.GW + xx, d = Math.hypot((xx - gx) / 18, (yy - gy) / 14) + 0.18 * Math.sin(xx * 0.7) * Math.sin(yy * 0.9); if (S.part[i] && d < 1) C.setCell(i, 0, 1.0) } const i = gy * S.GW + gx; return { i, s: C.s[i], water: C.water, part: S.part[i] } })
   const cdp = await p.context().newCDPSession(p)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 400 }] })
   for (let k = 0; k < 25; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195 + (k % 2), y: 400 }] }); await p.waitForTimeout(30) }
