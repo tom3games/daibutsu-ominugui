@@ -347,7 +347,7 @@
       // 像の外の縁は、隣の厚さを借りる（ほこりの絵が形で切ってあるので、輪郭がなめらかになる）
       let v = t[i]
       if (!part[i]) { const nb = edgeNb[i]; if (nb < 0) { A[i * 4 + 3] = 0; B[i * 4 + 3] = 0; continue } v = t[nb] }
-      A[i * 4 + 3] = v <= 0 ? 0 : 255 * Math.pow(Math.min(1, v / 0.3), 0.45)
+      A[i * 4 + 3] = v <= 0 ? 0 : 255 * Math.pow(Math.min(1, v / 0.36), 0.5)
       B[i * 4 + 3] = 255 * Math.max(0, Math.min(1, (v - 1.05) / 1.3))
     }
     mA.putImageData(mImgA, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
@@ -385,7 +385,7 @@
   function drawMasked(mask, msc, tex, tsc, alpha) {
     const t = tctx
     t.setTransform(DPR, 0, 0, DPR, 0, 0); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, W, H)
-    t.imageSmoothingEnabled = true
+    t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high'
     blit(t, mask, msc, cam.z, cam.x, cam.y)
     t.globalCompositeOperation = 'source-in'
     blit(t, tex, tsc, cam.z, cam.x, cam.y)
@@ -660,7 +660,7 @@
     startBed(); Snd.play('wood', { vol: 0.7 })
     seed = (seed * 1103515245 + 12345) % 2147483647
     C = Core(S, seed); uploadMasks(true)
-    glints = []; finale = null; pointer = null; lastPt = null; hatakiTip = null
+    glints = []; finale = null; pointer = null; lastPt = null; hatakiTip = null; autoBot = null
     state = 'intro'; stateT = 0; show('vPlay'); $('vResult').classList.remove('on')
     const z = playZoom(); const [tx0, ty0] = clampTarget(500, 0, z)
     introFrom = { x: cam.x, y: cam.y, z: cam.z }; introTo = { x: tx0, y: ty0, z }
