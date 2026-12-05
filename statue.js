@@ -222,7 +222,8 @@
   }
 
   // ---------- 像 ----------
-  function drawStatue(x, noise) {
+  // 像は4つの層に分けて描く（座り直す演出で、膝だけ描き替えて体を持ち上げるため）
+  function drawBack(x) {
     // 体
     shade(x, P.torso, { lx: 380, ly: 760, lr: 560, sx: 300, sy: 780, sr: 130 })
     // 肩の照り（左が明るい）
@@ -249,6 +250,12 @@
     fold(x, [[840, 880], [856, 990], [852, 1080]], 7)
     shade(x, P.slvL, { lx: 200, ly: 880, lr: 260, sx: 196, sy: 900, sr: 70 })
     fold(x, [[214, 846], [214, 960], [236, 1080], [280, 1126]], 9); fold(x, [[176, 880], [170, 1000], [196, 1100]], 8); fold(x, [[250, 960], [290, 1050], [326, 1096]], 7)
+    // 鋳継ぎの筋（横に薄く）
+    x.save(); x.clip(P.torso); x.globalAlpha = 0.22
+    for (let yy = 760; yy < 1100; yy += 96) line(x, [[150, yy + 6], [500, yy], [850, yy + 6]], 2.2, 'rgba(14,8,4,0.8)')
+    x.restore()
+  }
+  function drawLap(x) {
     // お膝
     shade(x, P.lap, { lx: 360, ly: 1110, lr: 600, sx: 210, sy: 1140, sr: 120 })
     fold(x, [[150, 1150], [300, 1170], [470, 1188], [640, 1184]], 11)
@@ -257,6 +264,20 @@
     fold(x, [[620, 1184], [770, 1160], [900, 1146]], 8)
     fold(x, [[912, 1130], [934, 1180], [918, 1232]], 7)
     fold(x, [[88, 1130], [66, 1180], [82, 1232]], 7)
+  }
+  // 正座の膝（膝をそろえて前に。体が少し上がった位置で描く）
+  const lapSR = [[500, 990], [630, 996], [740, 1014], [798, 1056], [816, 1130], [804, 1196], [762, 1244], [670, 1268], [592, 1258], [530, 1228], [500, 1214]]
+  P.lapS = path(p => smoothPath(p, lapSR.concat(mirrorPts(lapSR.slice(1, -1)).reverse()), true))
+  function drawLapSeiza(x) {
+    shade(x, P.lapS, { lx: 380, ly: 1080, lr: 520, sx: 300, sy: 1130, sr: 110 })
+    fold(x, [[300, 1060], [420, 1080], [580, 1080], [700, 1060]], 9)
+    fold(x, [[216, 1110], [256, 1190], [320, 1262]], 9); fold(x, [[784, 1110], [744, 1190], [680, 1262]], 9)
+    fold(x, [[500, 1100], [500, 1160], [500, 1212]], 12)
+    fold(x, [[380, 1130], [400, 1200], [420, 1262]], 7); fold(x, [[620, 1130], [600, 1200], [580, 1262]], 7)
+    // ひざ頭の照り
+    for (const [cx, a] of [[320, 0.4], [680, 0.2]]) { x.save(); x.clip(P.lapS); const g = x.createRadialGradient(cx - 14, 1206, 4, cx, 1214, 80); g.addColorStop(0, `rgba(236,188,128,${a})`); g.addColorStop(1, 'rgba(236,188,128,0)'); x.fillStyle = g; x.fillRect(cx - 80, 1160, 160, 140); x.restore() }
+  }
+  function drawFront(x) {
     // 左の御手（膝の上・指が下）
     shade(x, P.forearmL, { lx: 790, ly: 990, lr: 110, edge: 'rgba(14,8,4,0.75)', eb: 16 })
     shade(x, P.handL, { lx: 776, ly: 1080, lr: 170, sx: 772, sy: 1100, sr: 56, edge: 'rgba(14,8,4,0.8)', eb: 14, ex: 4, ey: 6 })
@@ -278,20 +299,29 @@
     face(x)
     // 螺髪
     curls(x)
+  }
+  function drawPetals(x) {
     // 蓮弁（奥の列 → 上 → 下）
     for (const a of PETAL_BK) { const p = path(q => petal(q, ...a)); x.save(); x.globalAlpha = 1; shade(x, p, { base: '#24180f', lx: a[0], ly: a[1] - a[3] * 0.7, lr: a[3] * 0.7, hi: 'rgba(110,78,48,0.7)', edge: 'rgba(8,4,2,0.8)', eb: 14 }); x.restore() }
     for (const list of [PETAL_HI, PETAL_LO]) {
       for (const a of list) { const p = path(q => petal(q, ...a)); const [cx, by, w, h] = a; shade(x, p, { lx: cx - w * 0.22, ly: by - h * 0.62, lr: h * 0.95, sx: cx - w * 0.18, sy: by - h * 0.7, sr: h * 0.32, edge: 'rgba(14,8,4,0.85)', eb: 20 }); petalEngrave(x, a) }
     }
+  }
+  function drawStatue(x, noise) {
+    drawBack(x); drawLap(x); drawFront(x); drawPetals(x)
     // 金属のむら（全体に薄く）
     { const sil = silhouette(SC), nc = mk(W * SC, H * SC), nx = nc.getContext('2d')
       nx.fillStyle = nx.createPattern(noise, 'repeat'); nx.fillRect(0, 0, nc.width, nc.height)
       nx.globalCompositeOperation = 'destination-in'; nx.drawImage(sil, 0, 0)
       x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'overlay'; x.globalAlpha = 0.4; x.drawImage(nc, 0, 0); x.restore() }
-    // 鋳継ぎの筋（横に薄く）
-    x.save(); x.clip(P.torso); x.globalAlpha = 0.22
-    for (let yy = 760; yy < 1100; yy += 96) line(x, [[150, yy + 6], [500, yy], [850, yy + 6]], 2.2, 'rgba(14,8,4,0.8)')
-    x.restore()
+  }
+  // 座り直す演出の層（粗めの細かさで作る。終わりの引きの絵にしか使わない）
+  function buildSeat(fs, noise) {
+    const lay = fn => { const c = mk(W * fs, H * fs), x = c.getContext('2d'); x.scale(fs, fs); const keep = SC; SC = fs; fn(x); SC = keep
+      const nc = mk(c.width, c.height), nx = nc.getContext('2d'); nx.fillStyle = nx.createPattern(noise, 'repeat'); nx.fillRect(0, 0, nc.width, nc.height); nx.globalCompositeOperation = 'destination-in'; nx.drawImage(c, 0, 0)
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'overlay'; x.globalAlpha = 0.4; x.drawImage(nc, 0, 0); return c }
+    const bg = mk(W * fs, H * fs), bx = bg.getContext('2d'); bx.scale(fs, fs); { const keep = SC; SC = fs; drawHall(bx); drawHalo(bx); SC = keep }
+    return { sc: fs, rise: 78, bg, back: lay(drawBack), lap: lay(drawLap), lapS: lay(drawLapSeiza), front: lay(drawFront), pet: lay(drawPetals) }
   }
   function handLines(x, cx, cy, s, dir, flip) {
     const m = flip ? -1 : 1, X = v => cx + v * s * m, Y = v => cy - v * s * dir
@@ -465,10 +495,19 @@
     for (let i = 0; i < 900; i++) { const px = r() * W, py = r() * H; tx.fillStyle = r() < 0.5 ? 'rgba(250,246,236,0.5)' : 'rgba(150,140,124,0.35)'; tx.beginPath(); tx.arc(px, py, 1.5 + r() * 4, 0, 7); tx.fill() }
     // 像の明暗を少し残す
     tx.globalCompositeOperation = 'multiply'; tx.globalAlpha = 0.35; tx.drawImage(base, 0, 0, W, H); tx.globalAlpha = 1
+    // すす（こびりついた黒い汚れ・泥）: 黒茶のむらと、垂れた筋
+    const soot = mk(W * scale / 2, H * scale / 2), sx = soot.getContext('2d')
+    sx.scale(scale / 2, scale / 2)
+    sx.fillStyle = '#2a2018'; sx.fillRect(0, 0, W, H)
+    const sn = noiseCanvas(128, 77, 5, 0.45, 1.25, [255, 236, 210])
+    sx.globalCompositeOperation = 'multiply'; sx.fillStyle = sx.createPattern(sn, 'repeat'); sx.fillRect(0, 0, W, H)
+    sx.globalCompositeOperation = 'source-over'
+    for (let i = 0; i < 700; i++) { const px = r() * W, py = r() * H, len = 8 + r() * 40; sx.strokeStyle = r() < 0.5 ? 'rgba(70,56,40,0.35)' : 'rgba(10,8,5,0.4)'; sx.lineWidth = 1 + r() * 2.5; sx.beginPath(); sx.moveTo(px, py); sx.lineTo(px + (r() - 0.5) * 3, py + len); sx.stroke() }
+    for (let i = 0; i < 500; i++) { sx.fillStyle = r() < 0.5 ? 'rgba(96,80,58,0.35)' : 'rgba(8,6,4,0.45)'; sx.beginPath(); sx.arc(r() * W, r() * H, 1 + r() * 3.5, 0, 7); sx.fill() }
     const maps = buildMaps()
     // 世界の外まで続く大仏殿（粗い絵。像の絵の外を埋める）
     const HW = 0.3, hall = mk(2400 * HW, 2100 * HW), hx = hall.getContext('2d'); hx.scale(HW, HW); hx.translate(700, 500); drawHall(hx)
-    return { W, H, CELL, GW, GH, base, dust, thick, part: maps.part, ledge: maps.ledge, PARTS, sil: silhouette(0.5), hall, hallSc: HW, hallO: [-700, -500], P }
+    return { W, H, CELL, GW, GH, base, dust, thick, soot, part: maps.part, ledge: maps.ledge, PARTS, sil: silhouette(0.5), buildSeat: fs => buildSeat(fs, noise), hall, hallSc: HW, hallO: [-700, -500], P }
   }
 
   window.Statue = { build, W, H, CELL, GW, GH, PARTS, rng }

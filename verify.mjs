@@ -79,7 +79,7 @@ await t('OGP 一式と noindex がある', async () => {
 })
 await t('タイトル: ほこりをかぶった大仏さま（0%）', async () => {
   const r = await p.evaluate(() => ({ state: dbo.state, pct: dbo.pct(), title: document.getElementById('tTitle').textContent }))
-  expect(r.state === 'title' && r.pct === 0 && r.title === '大仏さまのお身拭い', JSON.stringify(r))
+  expect(r.state === 'title' && r.pct === 0 && r.title === '大仏さまのお掃除バイト', JSON.stringify(r))
 })
 await t('遊び方が開いて閉じる（事実の一言・東大寺と関係ない旨）', async () => {
   await p.tap('#bHow'); await p.waitForTimeout(200)
@@ -87,7 +87,7 @@ await t('遊び方が開いて閉じる（事実の一言・東大寺と関係�
   await p.screenshot({ path: ROOT + '/shots/how.png' })
   await p.tap('#bHowClose'); await p.waitForTimeout(150)
   const closed = await p.evaluate(() => document.getElementById('vHow').hidden)
-  expect(r.open && closed && /8月7日/.test(r.fact) && /170人/.test(r.fact) && /関係ありません/.test(r.note), JSON.stringify(r))
+  expect(r.open && closed && /8月7日/.test(r.fact) && /170人/.test(r.fact) && /関係ありません/.test(r.note) && /想像/.test(r.note), JSON.stringify(r))
 })
 await p.tap('#bStart'); await p.waitForFunction(() => dbo.state === 'play', null, { timeout: 5000 })
 await t('始めると上（螺髪）から始まり、言語ボタンは隠れる', async () => {
@@ -104,7 +104,7 @@ await t('本物の指でなぞると、なぞった所のほこりが落ちる',
   expect(before.part > 0 && after.t < before.t * 0.5 && after.pct > before.pct && after.cloth > 0 && after.particles > 0, JSON.stringify({ before, after }))
   return { t: [+before.t.toFixed(2), +after.t.toFixed(2)], pct: +after.pct.toFixed(2) }
 })
-await t('指の案内は、なぞったら消える（次は移動の案内だけ）', async () => { const r = await p.evaluate(() => { const e = document.getElementById('tut'); return { hidden: e.hidden, text: e.textContent } }); expect(r.hidden || r.text === 'ここを押して移動', JSON.stringify(r)); return r })
+await t('指の案内は、なぞったら消える（次は移動の案内だけ）', async () => { const r = await p.evaluate(() => { const e = document.getElementById('tut'); return { hidden: e.hidden, text: e.textContent } }); expect(r.hidden || r.text === 'ここを押して移動' || r.text === '黒いすすは 水かブラシで', JSON.stringify(r)); return r })
 await t('右上の小さな大仏さまを本物の指で押すと、ゴンドラがそこへ動く', async () => {
   const [x, y] = await p.evaluate(() => dbo.mmXY(500, 1250))
   await p.touchscreen.tap(x, y); await p.waitForTimeout(2500)
@@ -129,6 +129,36 @@ await t('部位をほぼ払いきると、残りがまとめて落ちる', async
   const r = await p.evaluate(() => { const C = dbo.Core(dbo.S, 3); C.quiet = true; for (let pass = 0; pass < 12 && !C.done.has(2); pass++) for (let y = 330; y < 650; y += 14) { C.wipe(330, y, 670, y, 0.5); C.update(1 / 60) } return { done: C.done.has(2), left: C.partLeft(2), mass: C.massLeft(2) } })
   expect(r.done && r.left === 0 && r.mass < 0.001, JSON.stringify(r)); return r
 })
+await t('道具のボタンを本物の指で押すと持ち替わる（高圧洗浄機）', async () => {
+  const b = await p.evaluate(() => { const r = document.querySelector('#tools [data-tool=washer]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })
+  await p.touchscreen.tap(b[0], b[1]); await p.waitForTimeout(150)
+  const r = await p.evaluate(() => ({ on: document.querySelector('#tools button.on').dataset.tool }))
+  expect(r.on === 'washer', JSON.stringify(r)); return r
+})
+await t('高圧洗浄機: 指を当てている間、すすが抜けて水が減り、濡れる', async () => {
+  const r0 = await p.evaluate(() => { const C = dbo.C, S = dbo.S; let best = -1; for (let i = 0; i < C.s.length; i++) if (C.s[i] > 0.6 && C.t[i] < 0.1) { best = i; break } return best })
+  // すすだけの所を作ってから当てる（ほこりは先に払った想定）
+  const pt = await p.evaluate(() => { const C = dbo.C, S = dbo.S; const [x, y] = dbo.s2w(195, 400); const gx = Math.floor(x / 4), gy = Math.floor(y / 4); for (let yy = gy - 8; yy <= gy + 8; yy++) for (let xx = gx - 8; xx <= gx + 8; xx++) { const i = yy * S.GW + xx; if (S.part[i]) C.setCell(i, 0, 1.0) } const i = gy * S.GW + gx; return { i, s: C.s[i], water: C.water, part: S.part[i] } })
+  const cdp = await p.context().newCDPSession(p)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 400 }] })
+  for (let k = 0; k < 25; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195 + (k % 2), y: 400 }] }); await p.waitForTimeout(30) }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  const r = await p.evaluate(i => ({ s: dbo.C.s[i], w: dbo.C.w[i], water: dbo.C.water, spray: Snd.played.splash || 0 }), pt.i)
+  await p.screenshot({ path: ROOT + '/shots/washer.png' })
+  expect(pt.part > 0 && r.s < 0.1 && r.w > 0.5 && r.water < pt.water && r.spray > 0, JSON.stringify({ pt, r })); return { s: [pt.s, +r.s.toFixed(2)], water: +r.water.toFixed(1) }
+})
+await t('乾いたほこりに水を当てると泥（すす）になって周りに広がる', async () => {
+  const r = await p.evaluate(() => { const C = dbo.Core(dbo.S, 4); C.quiet = true; let s0 = 0; for (const v of C.s) s0 += v; for (let k = 0; k < 30; k++) C.use('washer', 480, 760, 520, 760, 1 / 30); let s1 = 0; for (const v of C.s) s1 += v; return { s0: Math.round(s0), s1: Math.round(s1), mud: Math.round(C.mud) } })
+  expect(r.mud > 0, JSON.stringify(r)); return r
+})
+await t('でこぼこの部位のすすは、はたきよりブラシが早い', async () => {
+  const r = await p.evaluate(() => { const run = tool => { const C = dbo.Core(dbo.S, 6); C.quiet = true; for (let i = 0; i < C.t.length; i++) if (dbo.S.part[i] === 1) C.setCell(i, 0, 1) ; for (let k = 0; k < 40; k++) { const y = 140 + (k % 10) * 20; C.use(tool, 400, y, 600, y, 0.3) } return C.massLeft(1) }; return { brush: +run('brush').toFixed(2), duster: +run('duster').toFixed(2) } })
+  expect(r.brush < r.duster * 0.6, JSON.stringify(r)); return r
+})
+await t('濡れた所を布で拭くと、つやが出る', async () => {
+  const r = await p.evaluate(() => { const C = dbo.Core(dbo.S, 7); C.quiet = true; for (let i = 0; i < C.t.length; i++) if (dbo.S.part[i] === 2) { C.setCell(i, 0, 0); C.w[i] = 1 } const before = C.shine(); for (let k = 0; k < 16; k++) { const y = 360 + k * 18; C.use('cloth', 360, y, 640, y, 0.3) } return { before: +before.toFixed(3), after: +C.shine().toFixed(3) } })
+  expect(r.after > r.before + 0.02, JSON.stringify(r)); return r
+})
 await t('音: 鳴らす操作のあとも実際は無音（Chromium）', async () => { const r = await p.evaluate(() => window.__muteOk()); expect(r, r) })
 await p.evaluate(() => dbo.setTime(dbo.TIME))
 await p.waitForFunction(() => dbo.state === 'result', null, { timeout: 9000 }); await p.waitForTimeout(900)
@@ -137,19 +167,37 @@ await t('結果: 割合・拭き残しの場所・仕上げた部位・もう一
   await p.screenshot({ path: ROOT + '/shots/result-ja.png' })
   expect(/%/.test(r.pct) && /拭き残し/.test(r.stats) && /仕上げた部位/.test(r.stats) && r.again && r.post, JSON.stringify(r)); return r
 })
-await t('結果の共有画像ができる（1200x630）', async () => {
+await t('結果の共有画像は給料明細（1080x1350）', async () => {
   const r = await p.evaluate(async () => { const b = await new Promise(res => { const k = setInterval(() => { if (window.__shareBlobReady) { clearInterval(k); res(window.__shareBlobReady) } }, 50); setTimeout(() => { clearInterval(k); res(null) }, 4000) }); if (!b) return null; const bm = await createImageBitmap(b); return [bm.width, bm.height, b.size] })
-  expect(r && r[0] === 1200 && r[1] === 630 && r[2] > 20000, JSON.stringify(r)); return r
+  expect(r && r[0] === 1080 && r[1] === 1350 && r[2] > 20000, JSON.stringify(r)); return r
+})
+await t('給料明細: 押すと大きく開いて、押すと閉じる', async () => {
+  await p.tap('#rcv'); await p.waitForTimeout(300)
+  const a = await p.evaluate(() => !document.getElementById('vSlip').hidden)
+  await p.screenshot({ path: ROOT + '/shots/slip.png' })
+  await p.tap('#vSlip'); await p.waitForTimeout(150)
+  const b = await p.evaluate(() => document.getElementById('vSlip').hidden)
+  expect(a && b, JSON.stringify({ a, b }))
 })
 await t('もう一回で新しい回が始まる（ほこりは元どおり・0%）', async () => {
   await p.tap('#bAgain'); await p.waitForFunction(() => dbo.state === 'play', null, { timeout: 5000 })
   const r = await p.evaluate(() => ({ pct: dbo.pct(), time: dbo.C.time < 1, coughs: dbo.C.coughs }))
   expect(r.pct === 0 && r.time && r.coughs === 0, JSON.stringify(r)); return r
 })
-await t('何もしないと最低の結果（0%・ほこりのまま）', async () => {
+await t('何もしないと最低の結果（0%・ほこりのまま・手取り0円・座り直さない）', async () => {
   await p.evaluate(() => dbo.setTime(dbo.TIME)); await p.waitForFunction(() => dbo.state === 'result', null, { timeout: 9000 }); await p.waitForTimeout(700)
-  const r = await p.evaluate(() => ({ pct: document.getElementById('rPct').firstChild.textContent, rank: document.getElementById('rRank').textContent }))
-  expect(r.pct === '0' && r.rank === 'ほこりのまま', JSON.stringify(r)); return r
+  const r = await p.evaluate(() => ({ pct: document.getElementById('rPct').firstChild.textContent, rank: document.getElementById('rRank').textContent, net: document.getElementById('rNet').textContent, seated: dbo.seated }))
+  expect(r.pct === '0' && r.rank === 'ほこりのまま' && /手取り0円/.test(r.net) && !r.seated, JSON.stringify(r)); return r
+})
+await t('きれいにできたら（63%以上）大仏さまが座り直し、結果と明細の写真も座り直した姿', async () => {
+  await p.tap('#bAgain'); await p.waitForFunction(() => dbo.state === 'play', null, { timeout: 5000 })
+  await p.evaluate(() => { dbo.forceClean([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); dbo.setTime(dbo.TIME) })
+  let maxE = 0
+  for (let k = 0; k < 40; k++) { await p.waitForTimeout(250); const e = await p.evaluate(() => dbo.seatE()); if (e != null) maxE = Math.max(maxE, e); if (k === 22) await p.screenshot({ path: ROOT + '/shots/seat-mid.png' }) }
+  await p.waitForFunction(() => dbo.state === 'result', null, { timeout: 15000 }); await p.waitForTimeout(800)
+  const r = await p.evaluate(() => ({ seated: dbo.seated, pct: document.getElementById('rPct').firstChild.textContent, stats: document.getElementById('rStats').textContent }))
+  await p.screenshot({ path: ROOT + '/shots/seat-result.png' })
+  expect(r.seated && maxE === 1 && +r.pct >= 63 && /座り直した/.test(r.stats), JSON.stringify({ r, maxE })); return { pct: r.pct, maxE }
 })
 await t('起動からここまでエラーなし（Chromium）', async () => { expect(p.errs.length === 0, p.errs.join('|')) })
 await p.close()
@@ -161,7 +209,7 @@ await t('英語: タイトルと結果が英語', async () => {
   await pe.evaluate(() => dbo.setTime(dbo.TIME)); await pe.waitForFunction(() => dbo.state === 'result', null, { timeout: 9000 }); await pe.waitForTimeout(700)
   const b = await pe.evaluate(() => ({ rank: document.getElementById('rRank').textContent, stats: document.getElementById('rStats').textContent, again: document.getElementById('bAgain').textContent, home: document.getElementById('tmHome')?.textContent }))
   await pe.screenshot({ path: ROOT + '/shots/result-en.png' })
-  expect(a === 'Dusting the Great Buddha' && b.rank === 'Still dusty' && /Missed/.test(b.stats) && b.again === 'Play again' && !/[ぁ-ん]/.test(b.stats + b.home), JSON.stringify({ a, b })); return b
+  expect(a === 'Great Buddha Cleaning Job' && b.rank === 'Still dusty' && /Missed/.test(b.stats) && b.again === 'Play again' && !/[ぁ-ん]/.test(b.stats + b.home), JSON.stringify({ a, b })); return b
 })
 await pe.close()
 
@@ -173,7 +221,7 @@ for (const [w, h, name] of SIZES) {
   ov.subBtn = await overlapPx(q, '#ttl p', '#bStart')
   await q.click('#bHow'); await q.waitForTimeout(150); views.how = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-how.png` }); await q.click('#bHowClose')
   await q.click('#bStart'); await q.waitForFunction(() => dbo.state === 'play'); await q.waitForTimeout(400)
-  await q.evaluate(() => dbo.autoplay('read', 2)); await q.waitForTimeout(5000)
+  await q.evaluate(() => dbo.autoplay('switch', 2)); await q.waitForTimeout(5000)
   views.play = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-play.png` })
   ov.clockMm = await overlapPx(q, '#clock', '#mmWrap'); ov.muteMm = await overlapPx(q, '#bMuteP', '#mmWrap'); ov.clockMute = await overlapPx(q, '#clock', '#bMuteP')
   await q.evaluate(() => dbo.setTime(dbo.TIME)); await q.waitForFunction(() => dbo.state === 'result', null, { timeout: 9000 }); await q.waitForTimeout(900)
