@@ -381,7 +381,7 @@
   const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:var(--bot);pointer-events:none;visibility:hidden'; document.body.appendChild(probe)
   function resize() {
     BOT = probe.getBoundingClientRect().height || 0
-    DPR = Math.min(window.devicePixelRatio || 1, 2)
+    DPR = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer:coarse)').matches ? 1.6 : 2)
     W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR)
     tmp.width = cv.width; tmp.height = cv.height
