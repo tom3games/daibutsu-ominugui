@@ -85,6 +85,7 @@
     // 汚れを書き換える（数え直しつき）
     function setCell(i, nt, ns) {
       const p = part[i], was = dirty(i)
+      if (ns !== s[i]) C.sootDirty = true
       pCur[p] += (nt - t[i]) + (ns - s[i]); t[i] = nt; s[i] = ns
       const now = dirty(i); if (was !== now) pDirty[p] += now ? 1 : -1
       mark(i % GW, (i / GW) | 0)
@@ -415,8 +416,8 @@
     maskA = document.createElement('canvas'); maskA.width = GW; maskA.height = GH; mA = maskA.getContext('2d'); mImgA = mA.createImageData(GW, GH)
     maskB = document.createElement('canvas'); maskB.width = GW; maskB.height = GH; mB = maskB.getContext('2d'); mImgB = mB.createImageData(GW, GH)
     maskS = document.createElement('canvas'); maskS.width = GW; maskS.height = GH; mS = maskS.getContext('2d'); mImgS = mS.createImageData(GW, GH)
-    // すすの網を3倍に引き伸ばした絵（2段で引き伸ばすと、網の目の段が見えない）
-    maskS2 = document.createElement('canvas'); maskS2.width = GW * 3; maskS2.height = GH * 3; mS2 = maskS2.getContext('2d'); mS2.imageSmoothingEnabled = true; try { mS2.imageSmoothingQuality = 'high' } catch (e) {}
+    // すすの網を2倍に引き伸ばした絵（2段で引き伸ばすと、網の目の段が見えない）
+    maskS2 = document.createElement('canvas'); maskS2.width = GW * 2; maskS2.height = GH * 2; mS2 = maskS2.getContext('2d'); mS2.imageSmoothingEnabled = true; try { mS2.imageSmoothingQuality = 'high' } catch (e) {}
     maskG = document.createElement('canvas'); maskG.width = GW; maskG.height = GH; mG = maskG.getContext('2d'); mImgG = mG.createImageData(GW, GH)
     for (let k = 1; k < 14; k++) {
       const c = document.createElement('canvas'); c.width = GW; c.height = GH; const x = c.getContext('2d'), im = x.createImageData(GW, GH)
@@ -463,7 +464,7 @@
     mA.putImageData(mImgA, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
     mB.putImageData(mImgB, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
     mS.putImageData(mImgS, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
-    sootUp = true
+    if (C.sootDirty || full) { sootUp = true; C.sootDirty = false }
     d[0] = GW; d[1] = GH; d[2] = -1; d[3] = -1
   }
 
@@ -487,7 +488,7 @@
       drawSheen(c)
       // すす → ほこり（薄い層 → 厚い層） → 濡れとつや
       if (sootUp) { mS2.clearRect(0, 0, maskS2.width, maskS2.height); mS2.drawImage(maskS, 0, 0, maskS2.width, maskS2.height); sootUp = false }
-      drawMasked(maskS2, 3 / S.CELL, S.soot, TEX / 2, 0.96)
+      drawMasked(maskS2, 2 / S.CELL, S.soot, TEX / 2, 0.96)
       drawMasked(maskA, 1 / S.CELL, S.dust, TEX, 1)
       drawMasked(maskB, 1 / S.CELL, S.thick, TEX / 2, 0.8)
       drawGloss(c)
